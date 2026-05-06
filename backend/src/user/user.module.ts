@@ -1,24 +1,30 @@
 import { Module } from '@nestjs/common';
 import { UserController } from './user.controller';
 import { UserService } from './user.service';
-import { MongooseModule } from '@nestjs/mongoose';
-import { user, UserSchema } from 'src/schema/user.schema';
-import { Order, orderSchema } from 'src/schema/orders.schema';
-import { Product, ProductSchema } from 'src/schema/product.schema';
-import { OrderItem, orderItemSchema } from 'src/schema/order-items.schema';
-import { Payment, paymentSchema } from 'src/schema/payments.schema';
-import {  Cart, CartSchema } from 'src/schema/carts.schema'
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { User } from './entities/user.entity';
+import { Order } from 'src/orders/entities/order.entity';
+import { Product } from 'src/product/entities/product.entity';
+import { OrderItem } from 'src/order-items/entities/order-item.entity';
+import { Payment } from 'src/payments/entities/payment.entity';
+import { Cart } from './entities/cart.entity';
 import { MailModule } from 'src/mail/mail.module';
+
 @Module({
-  imports : [MongooseModule.forFeature([
-    {name : user.name , schema : UserSchema},
-    {name : Order.name , schema : orderSchema},
-    {name : Product.name, schema : ProductSchema},
-    {name : OrderItem.name, schema : orderItemSchema},
-    {name : Payment.name, schema : paymentSchema},
-    {name:Cart.name, schema: CartSchema},
-  ]),MailModule],
+  imports: [
+    TypeOrmModule.forFeature([
+      User,
+      Order,
+      Product,
+      OrderItem,
+      Payment,
+      Cart,
+    ]),
+    MailModule,
+  ],
   controllers: [UserController],
-  providers: [UserService]
+  providers: [UserService],
+  exports: [UserService],
 })
 export class UserModule {}
+

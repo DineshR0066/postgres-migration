@@ -1,108 +1,85 @@
 import { UpdatePaymentDto } from './dto/update.payment.dto';
 import { CreatePaymentDto } from './dto/create.payment.dto';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Payment } from 'src/schema/payments.schema';
-import path from 'path';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, ILike } from 'typeorm';
+import { Payment } from './entities/payment.entity';
 
 @Injectable()
 export class PaymentsService {
-    constructor(@InjectModel(Payment.name) private paymentModel: Model<Payment> ) {}
-    async getPaymentByPage(page: number, limit: number) {
-        const skip = (page - 1) * limit;
-        const payments = await this.paymentModel.aggregate([
-            {
-                $match: {is_deleted: false}
-            },
-            {
-                $facet: {
-                    data: [
-                        { $skip: skip },
-                        { $limit: limit }
-                    ],
-                    total: [
-                        { $count: "count" }
-                    ]
-                }
-            }])
-        const totalPayments = payments[0]?.total[0]?.count || 0;
-        return {
-            page,
-            limit,
-            totalPayments,
-            totalPages: Math.ceil(totalPayments/limit),
-            payments
-        }
-    }
+  constructor(
+    @InjectRepository(Payment)
+    private paymentRepository: Repository<Payment>,
+  ) {}
 
-    async getPaymentById(id: string) {
-        const payment = await this.paymentModel.findOne(
-            {_id: id, is_deleted: false},
-        )
-        if(!payment) {
-            throw new NotFoundException("payment not found");
-        }
-        return payment;
-    }
+  async getPaymentByPage(page: number, limit: number) {
+    const skip = (page - 1) * limit;
+    const [data, total] = await this.paymentRepository.findAndCount({
+      where: { is_deleted: false },
+      skip,
+      take: limit,
+    });
 
-    async searchByType(type: string) {
-        const payments = await this.paymentModel.aggregate([
-            {   
-                $search:{
-                    index: 'default',
-                    text: {
-                        query: type,
-                        path: 'payment_type',
-                        fuzzy:{},
-                    }
-                }
-            }
-        ]).limit(20);
-        return payments;
-    }
+    return {
+      page,
+      limit,
+      totalPayments: total,
+      totalPages: Math.ceil(total / limit),
+      payments: data,
+    };
+  }
 
-    async getTotalPaymentByType(type: string) {
-        const result = await this.paymentModel.aggregate([
-                {
-                $match: { 
-                    payment_type: type, 
-                    is_deleted: false 
-                }
-                },
-                {
-                $group: {
-                    _id: "$payment_type",
-                    totalPayment: { $sum: "$payment_value" }
-                }
-                }
-            ]);
-    return result;
+  async getPaymentById(id: number) {
+    const payment = await this.paymentRepository.findOne({
+      where: { id, is_deleted: false },
+    });
+    if (!payment) {
+      throw new NotFoundException('payment not found');
     }
+    return payment;
+  }
 
-    async createPayment(createPaymentDto:CreatePaymentDto) {
-        const newPayment = await new this.paymentModel(createPaymentDto);
-        return newPayment.save();
-    }
+  async searchByType(type: string) {
+    const payments = await this.paymentRepository.find({
+      where: {
+        payment_type: ILike(`%${type}%`),
+        is_deleted: false,
+      },
+      take: 20,
+    });
+    return payments;
+  }
 
-    async updatePayment(id: string, updatePaymentdto:UpdatePaymentDto) {
-        const updatedPayment = await this.paymentModel.findOneAndUpdate(
-            {_id: id , is_deleted: false},
-            updatePaymentdto,
-            {returnDocument: 'after'},
-        )
-        if(!updatedPayment) throw new NotFoundException("payment not found");
-        return updatedPayment ;
-    }
+  async getTotalPaymentByType(type: string) {
+    const result = await this.paymentRepository
+      .createQueryBuilder('p')
+      .select('p.payment_type', '_id')
+      .addSelect('SUM(p.payment_value)', 'totalPayment')
+      .where('p.payment_type = :type', { type })
+      .andWhere('p.is_deleted = :isDeleted', { isDeleted: false })
+      .groupBy('p.payment_type')
+      .getRawOne();
 
-    async deletePayment(id: string) {
-        const deletedPayment = await this.paymentModel.findOneAndUpdate(
-            {_id: id, is_deleted: false},
-            {is_deleted: true},
-            {returnDocument: "after"}
-        )
-        if(!deletedPayment) throw new NotFoundException("payment not found");
-        return deletedPayment;
-    }
+    return result ? [result] : [];
+  }
+
+  async createPayment(createPaymentDto: CreatePaymentDto) {
+    return await this.paymentRepository.save(createPaymentDto);
+  }
+
+  async updatePayment(id: number, updatePaymentdto: UpdatePaymentDto) {
+    await this.paymentRepository.update({ id, is_deleted: false }, updatePaymentdto);
+    const updatedPayment = await this.paymentRepository.findOne({ where: { id, is_deleted: false } });
+    if (!updatedPayment) throw new NotFoundException('payment not found');
+    return updatedPayment;
+  }
+
+  async deletePayment(id: number) {
+    await this.paymentRepository.update({ id, is_deleted: false }, { is_deleted: true });
+    const deletedPayment = await this.paymentRepository.findOne({ where: { id } });
+    if (!deletedPayment) throw new NotFoundException('payment not found');
+    return deletedPayment;
+  }
 }
+
 

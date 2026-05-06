@@ -1,15 +1,14 @@
-import { Module } from "@nestjs/common";
-import { MongooseModule } from "@nestjs/mongoose";
-import { OrderItem, orderItemSchema } from "src/schema/order-items.schema";
-import { OrderItemsController } from "./order-items.controller";
-import { OrderItemsService } from "./order-items.service";
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { OrderItem } from './entities/order-item.entity';
+import { OrderItemsController } from './order-items.controller';
+import { OrderItemsService } from './order-items.service';
 
 @Module({
-    imports: [MongooseModule.forFeature([{
-        name: OrderItem.name,
-        schema: orderItemSchema
-    }])],
-    controllers: [OrderItemsController],
-    providers: [OrderItemsService],
+  imports: [TypeOrmModule.forFeature([OrderItem])],
+  controllers: [OrderItemsController],
+  providers: [OrderItemsService],
+  exports: [OrderItemsService],
 })
 export class OrderItemModule {}
+

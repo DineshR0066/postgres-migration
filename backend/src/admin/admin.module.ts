@@ -1,13 +1,15 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { User } from 'src/user/entities/user.entity';
 import { AdminService } from './admin.service';
 import { AdminController } from './admin.controller';
-import { user, UserSchema} from './../schema/user.schema';
-import { MongooseModule } from '@nestjs/mongoose';
 import { MailModule } from 'src/mail/mail.module';
 
 @Module({
-  imports : [MongooseModule.forFeature([{name : user.name , schema : UserSchema}]), MailModule],
+  imports: [TypeOrmModule.forFeature([User]), MailModule],
   controllers: [AdminController],
   providers: [AdminService],
+  exports: [AdminService],
 })
 export class AdminModule {}
+

@@ -1,14 +1,12 @@
-import { Controller, Get, Param, Post, Body, Patch, Query, NotFoundException, ParseIntPipe, UseGuards,ValidationPipe } from '@nestjs/common';
+import { Controller, Get, Param, Post, Body, Patch, Query, NotFoundException, ParseIntPipe, UseGuards, ValidationPipe } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create.order.dto';
 import { UpdateOrderDto } from './dto/update.order.dto';
-import mongoose from 'mongoose';
 import { RolesGuard } from './../utility/guards/role.guard';
 import { JwtAuthGuard } from 'src/utility/guards/auth.guard';
 import { Roles } from 'src/utility/decorators/role.decorator';
 import { Role } from 'src/utility/enum/role.enum';
-import {ApiTags,ApiOperation,ApiQuery,ApiParam,ApiResponse,ApiBearerAuth,ApiBody} from '@nestjs/swagger';
-import { UpdateProductDto } from 'src/seller/dto/seller.dto';
+import { ApiTags, ApiOperation, ApiQuery, ApiParam, ApiResponse, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { SellerService } from 'src/seller/seller.service';
 
 
@@ -54,8 +52,6 @@ export class OrdersController {
     @ApiResponse({ status: 200, description: 'Order returned' })
     @ApiResponse({ status: 404, description: 'Order not found' })
     getOrdersById(@Param('id') id: string) {
-        const isValidId = mongoose.Types.ObjectId.isValid(id);
-        if(!isValidId) throw new NotFoundException('Order Not found');
         return this.orderService.getOrderById(id);
     }
 
@@ -76,8 +72,6 @@ export class OrdersController {
     @ApiResponse({ status: 200, description: 'Order deleted successfully' })
     @ApiResponse({ status: 404, description: 'Order not found' })
     deleteOrder (@Param('id') id: string) {
-        const isValidId = mongoose.Types.ObjectId.isValid(id);
-        if(!isValidId) throw new NotFoundException('Order Not found');
         return this.orderService.deleteOrder(id);
     }
 
@@ -108,8 +102,6 @@ export class OrdersController {
     @ApiResponse({ status: 200, description: 'Order updated successfully' })
     @ApiResponse({ status: 404, description: 'Order not found' })
     updateOrder(@Param('id') id: string,@Body() updateOrderDto: UpdateOrderDto) {
-        const isValidId = mongoose.Types.ObjectId.isValid(id);
-        if(!isValidId) throw new NotFoundException('Order Not found');
         return this.orderService.updateOrder(id, updateOrderDto);
     }
     

@@ -1,94 +1,86 @@
 import { UpdateOrderItemDto } from './dto/update.order-item.dto';
 import { CreateOrderItemDto } from './dto/create.order-item.dto';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { OrderItem } from 'src/schema/order-items.schema';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { OrderItem } from './entities/order-item.entity';
 
 @Injectable()
 export class OrderItemsService {
-    constructor(@InjectModel(OrderItem.name) private orderItemModel: Model<OrderItem>) {}
+  constructor(
+    @InjectRepository(OrderItem)
+    private orderItemRepository: Repository<OrderItem>,
+  ) {}
 
-    // async getOrderItems() {
-    //     return await this.orderItemModel.find()
-    // }
+  async getOrderItemByPage(page: number, limit: number) {
+    const skip = (page - 1) * limit;
+    const [data, total] = await this.orderItemRepository.findAndCount({
+      where: { is_deleted: false },
+      skip,
+      take: limit,
+    });
 
-    async getOrderItemByPage(page: number, limit: number) {
-        const skip = (page -1 ) * limit;
-        const orderItems = await this.orderItemModel.aggregate([
-            {
-                $match: {is_deleted: false}
-            },
-            {
-                $facet: {
-                    data: [
-                        { $skip: skip },
-                        { $limit: limit }
-                    ],
-                    total: [
-                        { $count: "count" }
-                    ]
-                }
-            }])
-            const totalOrderItems = orderItems[0]?.total[0]?.count || 0;
-        return {
-            page,
-            limit,
-            totalOrderItems,
-            totalPages: Math.ceil(totalOrderItems/limit),
-            orderItems
-        }
-    }
+    return {
+      page,
+      limit,
+      totalOrderItems: total,
+      totalPages: Math.ceil(total / limit),
+      orderItems: data,
+    };
+  }
 
-    async getOrderItemById(id: string) {
-        const orderItem = await this.orderItemModel.findOne({
-            _id: id,
-            is_deleted: false,
-        })
-        if(!orderItem) throw new NotFoundException("order item not found")
-        return orderItem;
-    }
+  async getOrderItemById(id: number) {
+    const orderItem = await this.orderItemRepository.findOne({
+      where: {
+        id,
+        is_deleted: false,
+      },
+    });
+    if (!orderItem) throw new NotFoundException('order item not found');
+    return orderItem;
+  }
 
-    async getTotalPriceBySellerId(seller_id: string) {
-        const orderItems = await this.orderItemModel.find({seller_id, is_deleted: false});
-        const totalPrice = orderItems.reduce((total, item) => total + item.price, 0);
-        return {seller_id, totalPrice};
-    }
+  async getTotalPriceBySellerId(seller_id: string) {
+    const orderItems = await this.orderItemRepository.find({
+      where: { seller_id, is_deleted: false },
+    });
+    const totalPrice = orderItems.reduce((total, item) => total + Number(item.price), 0);
+    return { seller_id, totalPrice };
+  }
 
-    async getTotalPriceByProductId(product_id: string) {
-        const orderItems = await this.orderItemModel.find({product_id, is_deleted: false});
-        const totalPrice = orderItems.reduce((total, item) => total + (item.price ) , 0);
-        return {product_id, totalPrice};
-    }
+  async getTotalPriceByProductId(product_id: string) {
+    const orderItems = await this.orderItemRepository.find({
+      where: { product_id, is_deleted: false },
+    });
+    const totalPrice = orderItems.reduce((total, item) => total + Number(item.price), 0);
+    return { product_id, totalPrice };
+  }
 
-    async getExpenseBySellerId(seller_id: string) {
-        const orderItems = await this.orderItemModel.find({seller_id, is_deleted: false});
-        const totalExpense = orderItems.reduce((total, item) => total +  item.freight_value , 0);
-        return {seller_id, totalExpense};
-    }
+  async getExpenseBySellerId(seller_id: string) {
+    const orderItems = await this.orderItemRepository.find({
+      where: { seller_id, is_deleted: false },
+    });
+    const totalExpense = orderItems.reduce((total, item) => total + Number(item.freight_value), 0);
+    return { seller_id, totalExpense };
+  }
 
-    async createOrderItem(createOrderItemDto: CreateOrderItemDto) {
-        const newUser = await new this.orderItemModel(createOrderItemDto);
-        return {message: "Order item created successfully", data: await newUser.save()};
-    }
+  async createOrderItem(createOrderItemDto: CreateOrderItemDto) {
+    const orderItem = await this.orderItemRepository.save(createOrderItemDto);
+    return { message: 'Order item created successfully', data: orderItem };
+  }
 
-    async updateOrderItem(id: string, updateOrderItemDto: UpdateOrderItemDto ) {
-        const updatedOrderItem = await this.orderItemModel.findOneAndUpdate(
-            {_id: id, is_deleted: false},
-            updateOrderItemDto,
-            {returnDocument: 'after'}
-        )
-        if(!updatedOrderItem) throw new NotFoundException("order item not found")
-        return {message: "Order item updated successfully", data: updatedOrderItem};
-    }
+  async updateOrderItem(id: number, updateOrderItemDto: UpdateOrderItemDto) {
+    await this.orderItemRepository.update({ id, is_deleted: false }, updateOrderItemDto);
+    const updatedOrderItem = await this.orderItemRepository.findOne({ where: { id, is_deleted: false } });
+    if (!updatedOrderItem) throw new NotFoundException('order item not found');
+    return { message: 'Order item updated successfully', data: updatedOrderItem };
+  }
 
-    async deleteOrderItem(id: string) {
-        const deletedOrderItem = await this.orderItemModel.findOneAndUpdate(
-            {_id: id, is_deleted: false},
-            {is_deleted: true},
-            {returnDocument: 'after'}
-        )
-        if(!deletedOrderItem) throw new NotFoundException("order item not found");
-        return {message: "Order item deleted successfully", data: deletedOrderItem};
-    }
+  async deleteOrderItem(id: number) {
+    await this.orderItemRepository.update({ id, is_deleted: false }, { is_deleted: true });
+    const deletedOrderItem = await this.orderItemRepository.findOne({ where: { id } });
+    if (!deletedOrderItem) throw new NotFoundException('order item not found');
+    return { message: 'Order item deleted successfully', data: deletedOrderItem };
+  }
 }
+

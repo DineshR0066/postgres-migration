@@ -1,42 +1,63 @@
 import { Injectable } from '@nestjs/common';
-import { Model } from 'mongoose';
-import { InjectModel } from '@nestjs/mongoose';
-import { Product } from 'src/schema/product.schema';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, ILike } from 'typeorm';
+import { Product } from './entities/product.entity';
 import { CreateProductDto, UpdateProductDto } from './../seller/dto/seller.dto';
-
 
 @Injectable()
 export class ProductService {
-    constructor(@InjectModel(Product.name) private ProductModel: Model<Product>) {}
-    async getAllProduct(){
-       const data = await this.ProductModel.find({is_deleted:false});
-       return data;
-    }
+  constructor(
+    @InjectRepository(Product)
+    private productRepository: Repository<Product>,
+  ) {}
 
-    async createProduct(product : CreateProductDto){
-      const data = await this.ProductModel.create({...product, is_deleted:false});
-      return data;
-    }
+  async getAllProduct() {
+    const data = await this.productRepository.find({
+      where: { is_deleted: false },
+    });
+    return data;
+  }
 
-    async getSearch(name: string){
-       const data = await this.ProductModel.find({product_category_name: {$regex : name, $options : "i"} , is_deleted:false});
-       return data;
-    }
+  async createProduct(product: CreateProductDto) {
+    const data = await this.productRepository.save({
+      ...product,
+      is_deleted: false,
+    });
+    return data;
+  }
 
-    async deleteProduct(pid?: string, pname?: string){
-      if(pid){
-        const data = await this.ProductModel.updateOne({product_id : pid}, {$set:{is_deleted: true}});
-        return "deleted successfully";
-      }
-      const data = await this.ProductModel.updateMany({product_category_name : pname}, {$set:{is_deleted: true}});
-      return "deleted successfully";
-    }
+  async getSearch(name: string) {
+    const data = await this.productRepository.find({
+      where: {
+        product_category_name: ILike(`%${name}%`),
+        is_deleted: false,
+      },
+    });
+    return data;
+  }
 
-    async updateProduct(pid?: string, upd? : UpdateProductDto){
-      if(!pid){
-         return "nothing to update";
-      }
-      const data = await this.ProductModel.findOneAndUpdate({product_id:pid}, upd, {returnDocument:"after"})
-      return "success";
+  async deleteProduct(pid?: string, pname?: string) {
+    if (pid) {
+      await this.productRepository.update(
+        { product_id: pid },
+        { is_deleted: true },
+      );
+      return 'deleted successfully';
     }
+    await this.productRepository.update(
+      { product_category_name: pname },
+      { is_deleted: true },
+    );
+    return 'deleted successfully';
+  }
+
+  async updateProduct(pid?: string, upd?: UpdateProductDto) {
+    if (!pid || !upd) {
+      return 'nothing to update';
+    }
+    await this.productRepository.update({ product_id: pid }, upd as any);
+    return 'success';
+  }
+
 }
+

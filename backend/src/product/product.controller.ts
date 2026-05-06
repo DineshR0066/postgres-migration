@@ -1,10 +1,9 @@
-import {Controller,Get,Post,Body,Param,ValidationPipe,Query,Patch} from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, ValidationPipe, Query, Patch } from '@nestjs/common';
 import { ProductService } from './product.service';
-import { Product } from './../schema/product.schema';
+import { Product } from './entities/product.entity';
 import { CreateProductDto, UpdateProductDto } from '../seller/dto/seller.dto';
-import {ApiTags,ApiOperation,ApiQuery,ApiParam,ApiResponse,ApiBearerAuth,} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiQuery, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { UseGuards } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import { JwtAuthGuard } from 'src/utility/guards/auth.guard';
 import { Role } from 'src/utility/enum/role.enum';
 import { Roles } from 'src/utility/decorators/role.decorator';
@@ -17,19 +16,15 @@ import { RolesGuard } from 'src/utility/guards/role.guard';
 export class ProductController {
   constructor(private productService: ProductService) {}
 
-
   @Get()
   @ApiOperation({ summary: 'Get all products' })
   @ApiResponse({
     status: 200,
     description: 'List of products fetched successfully',
   })
-  // @ApiBearerAuth()
-  // @UseGuards(AuthGuard('jwt'))
   getAllProduct(): Promise<Product[]> {
     return this.productService.getAllProduct();
   }
-
 
   @Post()
   @ApiOperation({ summary: 'Create a new product' })
@@ -37,12 +32,9 @@ export class ProductController {
     status: 201,
     description: 'Product created successfully',
   })
-  // @ApiBearerAuth()
-  // @UseGuards(AuthGuard('jwt'))
   createProduct(@Body(ValidationPipe) product: CreateProductDto) {
     return this.productService.createProduct(product);
   }
-
 
   @Patch('delete')
   @ApiOperation({ summary: 'Soft delete a product' })
@@ -62,16 +54,10 @@ export class ProductController {
     status: 200,
     description: 'Product deleted successfully',
   })
-  // @ApiBearerAuth()
-  // @UseGuards(AuthGuard('jwt'))
-  deleteProduct(
-    @Query('product_id') pid?: string,
-    @Query('product_category_name') pname?: string,
-  ): Promise<string> {
+  deleteProduct(@Query('product_id') pid?: string, @Query('product_category_name') pname?: string): Promise<string> {
     return this.productService.deleteProduct(pid, pname);
   }
 
- 
   @Patch()
   @ApiOperation({ summary: 'Update product details' })
   @ApiQuery({
@@ -84,15 +70,9 @@ export class ProductController {
     status: 200,
     description: 'Product updated successfully',
   })
-  // @ApiBearerAuth()
-  // @UseGuards(AuthGuard('jwt'))
-  updateProduct(
-    @Query('product_id') pid?: string,
-    @Body(ValidationPipe) upd?: UpdateProductDto,
-  ): Promise<string> {
+  updateProduct(@Query('product_id') pid?: string, @Body(ValidationPipe) upd?: UpdateProductDto): Promise<string> {
     return this.productService.updateProduct(pid, upd);
   }
-
 
   @Get(':name')
   @ApiOperation({ summary: 'Search products by name' })
@@ -105,9 +85,8 @@ export class ProductController {
     status: 200,
     description: 'Search results fetched successfully',
   })
-  // @ApiBearerAuth()
-  // @UseGuards(AuthGuard('jwt'))
   getSearch(@Param('name') name: string): Promise<Product[]> {
     return this.productService.getSearch(name);
   }
 }
+

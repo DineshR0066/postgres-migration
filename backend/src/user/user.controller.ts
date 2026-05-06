@@ -191,16 +191,15 @@ export class UserController {
     })
     async updateUser(@Param("uid") uid: string, @Body() data: any) {
         try {
-            return this.userService.updateUser(uid, data);
+            return await this.userService.updateUser(uid, data);
         } catch (error) {
-            console.error(error.code)
-            if (error.code === 11000) {
+            if (error.code === '23505') {
                 throw new ConflictException('Duplicate value found');
             }
             throw error;
         }
-
     }
+
 
     @Patch("address/add/:uid")
     @UseGuards(JwtAuthGuard, RolesGuard)

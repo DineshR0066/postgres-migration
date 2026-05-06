@@ -1,178 +1,153 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { user } from './../schema/user.schema';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, ILike } from 'typeorm';
+import { User } from 'src/user/entities/user.entity';
 import { CreateSellerDto } from './dto/admin.dto';
 import { MailService } from 'src/mail/mail.service';
 import * as bcrypt from 'bcrypt';
 import { BadRequestException } from '@nestjs/common';
 import * as crypto from 'crypto';
+
 @Injectable()
 export class AdminService {
-    constructor(@InjectModel(user.name) private UserModel: Model<user>, private mailService: MailService) { }
+  constructor(
+    @InjectRepository(User) private userRepository: Repository<User>,
+    private mailService: MailService,
+  ) {}
 
-    async getAdmin(email: string) {
-        const admin = await this.UserModel.findOne({
-                email,
-                is_deleted: false,
-            }).select('-_id username email role city state zip_code');
-            return admin;
-        
-    }
+  async getAdmin(email: string) {
+    const admin = await this.userRepository.findOne({
+      where: {
+        email,
+        is_deleted: false,
+      },
+      select: ['username', 'email', 'role', 'city', 'state', 'zip_code'],
+    });
+    return admin;
+  }
 
-    async getAllSeller(limit?: number, offset?: number) {
-        //const data = await this.UserModel.find({is_deleted : false, role : "seller"});
-        const data = await this.UserModel.aggregate([
-            {
-                $match: {
-                    is_deleted: false,
-                    $text: { $search: "seller" }
-                }
-            },
-            {
-                $skip: Number(offset),
-            },
-            {
-                $limit: Number(limit),
-            },
-            {
-                $project: {
-                    id:"$_id",
-                    // seller_id: { $toString: "$_id" },
-                    seller_id: "$user_id",
-                    seller_name: "$username",
-                    seller_email: "$email",
-                    seller_city: "$city",
-                    seller_state: "$state",
-                    seller_zip_code: "$zip_code",
-                }
-            }
-        ]);
-        return data;
-    }
+  async getAllSeller(limit?: number, offset?: number) {
+    const data = await this.userRepository.find({
+      where: {
+        is_deleted: false,
+        role: 'seller',
+      },
+      skip: Number(offset),
+      take: Number(limit),
+    });
 
-    async deleteSeller(sid: string) {
-        const objectId = new Types.ObjectId(sid);
-        const data = await this.UserModel.findOneAndUpdate({ _id: objectId, is_deleted: false }, { $set: { is_deleted: true } });
-        if (!data) {
-            throw new NotFoundException('Seller not found or already deleted');
-        }
-        return {message:"success"};
-    }
+    return data.map((user) => ({
+      id: user.id,
+      seller_id: user.user_id,
+      seller_name: user.username,
+      seller_email: user.email,
+      seller_city: user.city,
+      seller_state: user.state,
+      seller_zip_code: user.zip_code,
+    }));
+  }
 
-    async getAllCustomer(limit?: number, offset?: number) {
-        //const data = await this.CustomerModel.find({is_deleted : false});
-        const data = await this.UserModel.aggregate([
-            {
-                $match: {
-                    is_deleted: false,
-                    $text: { $search: "customer" }
-                }
-            },
-            {
-                $skip: Number(offset),
-            },
-            {
-                $limit: Number(limit),
-            },
-            {
-                $project: {
-                    _id: 0,
-                    //customer_id: { $toString: "$_id" },
-                    customer_id:"$user_id",
-                    customer_name: "$username",
-                    customer_email: "$email",
-                    customer_city: "$city",
-                    customer_state: "$state",
-                    customer_zip_code: "$zip_code",
-                }
-            }
-        ]);
-        return data;
+  async deleteSeller(sid: string) {
+    // Assuming sid could be the numeric id or the string user_id
+    const res = await this.userRepository.update({ user_id: sid, is_deleted: false }, { is_deleted: true });
+    if (res.affected === 0) {
+      throw new NotFoundException('Seller not found or already deleted');
     }
+    return { message: 'success' };
+  }
 
-    async addSeller(seller: CreateSellerDto) {
-        const email = seller.email.toLowerCase().trim();
-        const emailExists = await this.UserModel.findOne({ email, is_deleted: false,});
-        if (emailExists) {
-            throw new BadRequestException('Email already exists');
-        }
-        const pass = await bcrypt.hash(seller.password, 10);
-        const password = seller.password;
-        seller.password = pass;
-        const userId = crypto.randomBytes(16).toString('hex');
-        const result = { ...seller, role: "seller", is_deleted: false, user_id:userId };
-        const data = await this.UserModel.create(result);
-        if (!data) {
-            throw new HttpException('cannot add Data', HttpStatus.BAD_REQUEST) ;
-        }
-        await this.mailService.sendSellerCredentials(
-            data.email,
-            data.username,
-            password,
-        );
-        return {message:"successfuly added"};
-    }
+  async getAllCustomer(limit?: number, offset?: number) {
+    const data = await this.userRepository.find({
+      where: {
+        is_deleted: false,
+        role: 'customer',
+      },
+      skip: Number(offset),
+      take: Number(limit),
+    });
 
-    async getCount() {
-        const data = await this.UserModel.aggregate([
-            {
-                $match: {
-                    is_deleted: false,
-                    $text: { $search: "customer" }
-                }
-            },
-            {
-                $group: {
-                    _id: "$city",
-                    count: { $sum: 1 },
-                }
-            },
-            {
-                $project: {
-                    city: '$_id',
-                    count: 1,
-                    _id: 0
-                }
-            },
-            {
-                $sort: { count: -1 }
-            }
-        ])
-        return data;
-    }
+    return data.map((user) => ({
+      customer_id: user.user_id,
+      customer_name: user.username,
+      customer_email: user.email,
+      customer_city: user.city,
+      customer_state: user.state,
+      customer_zip_code: user.zip_code,
+    }));
+  }
 
-    async searchUser(city: string, limit: number, offset: number) {
-        const data = await this.UserModel.aggregate([
-            {
-                $match: {
-                    is_deleted: false,
-                    $text: { $search: city }
-                }
-            },
-            {
-                $skip: Number(offset),
-            },
-            {
-                $limit: Number(limit),
-            },
-            {
-                $group: {
-                    _id: "$role",
-                    users: {
-                        $push: {
-                            //user_id: { $toString: "$_id" },
-                            user_id: "$user_id",
-                            email: "$email",
-                            username: "$username",
-                            role: "$role",
-                        }
-                    },
-                    count: { $sum: 1 },
-                }
-            }
-            
-        ]);
-        return data;
+  async addSeller(seller: CreateSellerDto) {
+    const email = seller.email.toLowerCase().trim();
+    const emailExists = await this.userRepository.findOne({ where: { email, is_deleted: false } });
+    if (emailExists) {
+      throw new BadRequestException('Email already exists');
     }
+    const rawPassword = seller.password;
+    const pass = await bcrypt.hash(rawPassword, 10);
+    seller.password = pass;
+    const userId = crypto.randomBytes(16).toString('hex');
+
+    const data = await this.userRepository.save({
+      ...seller,
+      role: 'seller',
+      is_deleted: false,
+      user_id: userId,
+    });
+
+    if (!data) {
+      throw new HttpException('cannot add Data', HttpStatus.BAD_REQUEST);
+    }
+    await this.mailService.sendSellerCredentials(data.email, data.username, rawPassword);
+    return { message: 'successfuly added' };
+  }
+
+  async getCount() {
+    const data = await this.userRepository
+      .createQueryBuilder('u')
+      .select('u.city', 'city')
+      .addSelect('COUNT(*)', 'count')
+      .where('u.is_deleted = :isDeleted', { isDeleted: false })
+      .andWhere('u.role = :role', { role: 'customer' })
+      .groupBy('u.city')
+      .orderBy('count', 'DESC')
+      .getRawMany();
+
+    return data.map((item) => ({
+      city: item.city,
+      count: parseInt(item.count, 10),
+    }));
+  }
+
+  async searchUser(city: string, limit: number, offset: number) {
+    const users = await this.userRepository.find({
+      where: {
+        is_deleted: false,
+        city: ILike(`%${city}%`),
+      },
+      skip: Number(offset),
+      take: Number(limit),
+    });
+
+    const grouped = users.reduce((acc: any, user) => {
+      const role = user.role;
+      if (!acc[role]) {
+        acc[role] = {
+          _id: role,
+          users: [],
+          count: 0,
+        };
+      }
+      acc[role].users.push({
+        user_id: user.user_id,
+        email: user.email,
+        username: user.username,
+        role: user.role,
+      });
+      acc[role].count++;
+      return acc;
+    }, {});
+
+    return Object.values(grouped);
+  }
 }
+
