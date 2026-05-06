@@ -69,18 +69,6 @@ export const Cart = () => {
       ),
     },
     {
-      key: 'product_weight_g',
-      label: 'Weight',
-    },
-    {
-      key: 'product_height_cm',
-      label: 'Height',
-    },
-    {
-      key: 'product_width_cm',
-      label: 'Width',
-    },
-    {
       key: 'product_qty',
       label: 'Stock',
     },
